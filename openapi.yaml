@@ -1,0 +1,217 @@
+openapi: 3.0.3
+info:
+  title: Service API
+  version: 1.0.0
+  description: Service API for managing users
+servers:
+  - url: http://localhost:8080
+    description: Local
+tags:
+  - name: Users
+paths:
+  /users:
+    get:
+      summary: List users
+      description: Returns a list of all users ordered by creation date descending
+      operationId: listUsers
+      tags:
+        - Users
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/user'
+              example:
+                - id: 550e8400-e29b-41d4-a716-446655440000
+                  name: John Doe
+                  email: john@example.com
+                  created_at: '2024-01-01T00:00:00Z'
+                  updated_at: '2024-01-01T00:00:00Z'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: Create user
+      description: Creates a new user with the provided name and email
+      operationId: createUser
+      tags:
+        - Users
+      requestBody:
+        description: User data to create
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/create_user_request'
+            example:
+              name: John Doe
+              email: john@example.com
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/user'
+              example:
+                id: 550e8400-e29b-41d4-a716-446655440000
+                name: John Doe
+                email: john@example.com
+                created_at: '2024-01-01T00:00:00Z'
+                updated_at: '2024-01-01T00:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/{userId}:
+    get:
+      summary: Get user by ID
+      description: Returns a single user by their UUID
+      operationId: getUser
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/user_id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/user'
+              example:
+                id: 550e8400-e29b-41d4-a716-446655440000
+                name: John Doe
+                email: john@example.com
+                created_at: '2024-01-01T00:00:00Z'
+                updated_at: '2024-01-01T00:00:00Z'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  schemas:
+    user:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        name:
+          type: string
+          example: John Doe
+        email:
+          type: string
+          format: email
+          example: john@example.com
+        created_at:
+          type: string
+          format: date-time
+          example: '2024-01-01T00:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2024-01-01T00:00:00Z'
+    create_user_request:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: John Doe
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          example: john@example.com
+  responses:
+    InternalError:
+      description: Internal Server Error
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - code
+              - message
+            properties:
+              code:
+                type: string
+                example: INTERNAL_ERROR
+              message:
+                type: string
+                example: internal server error
+    BadRequest:
+      description: Bad Request
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - code
+              - message
+            properties:
+              code:
+                type: string
+                example: BAD_REQUEST
+              message:
+                type: string
+                example: invalid request body
+    Conflict:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - code
+              - message
+            properties:
+              code:
+                type: string
+                example: CONFLICT
+              message:
+                type: string
+                example: resource already exists
+    NotFound:
+      description: Not Found
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - code
+              - message
+            properties:
+              code:
+                type: string
+                example: NOT_FOUND
+              message:
+                type: string
+                example: resource not found
+  parameters:
+    user_id:
+      name: userId
+      in: path
+      required: true
+      description: Unique identifier of the user
+      schema:
+        type: string
+        format: uuid
+        example: 550e8400-e29b-41d4-a716-446655440000

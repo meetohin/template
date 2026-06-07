@@ -1,0 +1,38 @@
+app:
+  name: service
+  env: prod
+
+server:
+  http:
+    host: 0.0.0.0
+    port: 8080
+    read_timeout: 15s
+    write_timeout: 15s
+    shutdown_timeout: 30s
+  health:
+    port: 8081
+
+database:
+  host: postgres.prod.svc.cluster.local
+  port: 5432
+  user: service
+  password: ${POSTGRES_PASSWORD}
+  name: service
+  ssl_mode: require
+  pool:
+    max_conns: 50
+    min_conns: 10
+    max_conn_idle_time: 10m
+    max_conn_lifetime: 30m
+
+logger:
+  level: warn
+  format: json
+
+clients:
+  auth:
+    base_url: http://auth.prod.svc.cluster.local:8080
+    timeout: 2s
+  permission:
+    base_url: http://permission.prod.svc.cluster.local:8080
+    timeout: 2s

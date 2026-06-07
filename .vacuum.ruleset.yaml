@@ -1,0 +1,41 @@
+# Кастомный vacuum ruleset для be-platform.
+# Расширяет `recommended` (53 правила) и отключает правила, которые не
+# подходят под наш стиль/архитектуру. Все остальные правила работают.
+#
+# Используется в CI (`.gitlab-ci.yml` job `Validate OpenAPI`) — флаг `--ruleset`.
+# Локально: `.bin/vacuum lint --ruleset .vacuum.ruleset.yaml api-specs/gateway/index.yaml`.
+#
+# См. также docs/issues/0001-openapi-spec-vacuum-findings.md — мотивация
+# каждого disable-а и решение по варианту 1.
+
+extends: [[spectral:oas, recommended]]
+
+rules:
+  # Vacuum считает /feas/sum и /feas/{fea_id} ambiguous и игнорирует
+  # `pattern` на параметре. Реальная disambiguation у нас сделана через
+  # UUID-pattern на FeaID (см. parameters/fea_id.yaml) — chi router не
+  # пустит литерал "sum" в {fea_id}. Spec-rule буквоедствует, не отражает
+  # фактическое поведение. Disable осознанный.
+  no-ambiguous-paths: off
+
+  # В проекте конвенция snake_case для JSON-полей (внешний API контракт,
+  # совпадает с upstream и тем, что ждёт клиент). Vacuum по дефолту
+  # требует camelCase. Disable осознанный.
+  camel-case-properties: off
+
+  # False-positive в нашем мульти-файл сетапе: vacuum не трассирует refs
+  # через wrapper-файлы schemas/_index.yaml — считает все компоненты,
+  # экспортированные в index.yaml, неиспользуемыми. На бандле этого
+  # warning-а нет (там refs резолвятся). Если хотим ловить реальные
+  # orphans — это надо делать на бандле, а не на источнике.
+  oas3-unused-component: off
+
+  # profile_type.yaml использует allOf с одним элементом намеренно:
+  # x-oapi-codegen-extra-tags должен быть на уровне schema, а $ref нельзя
+  # совмещать с другими ключами в OAS3 без allOf-обёртки.
+  no-unnecessary-combinator: off
+
+  # Проект намеренно выносит каждый path item в отдельный файл через $ref
+  # для удобства поддержки. Vacuum отмечает это как info, но это архитектурный
+  # выбор, а не недочёт.
+  path-item-refs: off

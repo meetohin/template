@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "@redocly/cli": "^1.34.1",
+    "swagger-ui-dist": "^5.32.6"
+  }
+}

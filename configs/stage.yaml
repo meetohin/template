@@ -1,0 +1,38 @@
+app:
+  name: service
+  env: stage
+
+server:
+  http:
+    host: 0.0.0.0
+    port: 8080
+    read_timeout: 30s
+    write_timeout: 30s
+    shutdown_timeout: 15s
+  health:
+    port: 8081
+
+database:
+  host: postgres.stage.svc.cluster.local
+  port: 5432
+  user: service
+  password: ${POSTGRES_PASSWORD}
+  name: service
+  ssl_mode: require
+  pool:
+    max_conns: 20
+    min_conns: 5
+    max_conn_idle_time: 15m
+    max_conn_lifetime: 1h
+
+logger:
+  level: info
+  format: json
+
+clients:
+  auth:
+    base_url: http://auth.stage.svc.cluster.local:8080
+    timeout: 3s
+  permission:
+    base_url: http://permission.stage.svc.cluster.local:8080
+    timeout: 3s

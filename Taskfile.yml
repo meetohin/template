@@ -1,0 +1,93 @@
+version: "3"
+
+vars:
+  SERVICE_OUT: "internal/server/gen"
+  SERVICE_NAME: "service"
+  LOCAL_BIN: "{{.ROOT_DIR}}/.bin"
+  DOCKER_FILE: "infrastructure/Dockerfile"
+  DOCKER_CONTEXT: "."
+
+tasks:
+  gen:sqlc:
+    desc: Generate Go code from SQL queries
+    sources:
+      - db/queries/**/*.sql
+      - db/migrations/**/*.sql
+      - sqlc.yaml
+    generates:
+      - internal/repository/db/*.go
+    cmds:
+      - "{{.LOCAL_BIN}}/sqlc generate"
+
+  gen:lint:
+    desc: Lint gateway OpenAPI spec через vacuum
+    cmds:
+      - "{{.LOCAL_BIN}}/vacuum lint --ruleset .vacuum.ruleset.yaml api-specs/{{.SERVICE_NAME}}/index.yaml"
+
+  gen:openapi:
+    desc: Bundle OpenAPI specs into single file
+    deps:
+      - task: gen:lint
+    sources:
+      - api-specs/{{.SERVICE_NAME}}/**/*.yaml
+    generates:
+      - openapi.yaml
+    cmds:
+      - "{{.LOCAL_BIN}}/redocly bundle api-specs/{{.SERVICE_NAME}}/index.yaml --output openapi.yaml --ext yaml"
+
+  gen:handlers:
+    desc: Generate gateway api from OpenAPI spec
+    deps:
+      - task: gen:openapi
+    sources:
+      - openapi.yaml
+    generates:
+      - "{{.SERVICE_OUT}}/{{.SERVICE_NAME}}/types.go"
+      - "{{.SERVICE_OUT}}/{{.SERVICE_NAME}}/spec.go"
+      - "{{.SERVICE_OUT}}/{{.SERVICE_NAME}}/server.go"
+    cmds:
+      - mkdir -p {{.SERVICE_OUT}}/{{.SERVICE_NAME}}
+      - "{{.LOCAL_BIN}}/oapi-codegen -generate types -package api openapi.yaml > {{.SERVICE_OUT}}/{{.SERVICE_NAME}}/types.go"
+      - "{{.LOCAL_BIN}}/oapi-codegen -generate spec -package api openapi.yaml > {{.SERVICE_OUT}}/{{.SERVICE_NAME}}/spec.go"
+      - "{{.LOCAL_BIN}}/oapi-codegen -generate std-http -package api openapi.yaml > {{.SERVICE_OUT}}/{{.SERVICE_NAME}}/server.go"
+
+  gen:all:
+    desc: Generate API from OpenAPI spec, generate Go code from API and from SQL queries, and lint by vacuum
+    deps:
+      - task: setup
+    cmds:
+      - task: gen:sqlc
+      - task: gen:handlers
+
+  setup:
+    desc: Install dev tools into .bin/
+    status:
+      - test -x {{.LOCAL_BIN}}/air
+      - test -x {{.LOCAL_BIN}}/oapi-codegen
+      - test -x {{.LOCAL_BIN}}/redocly
+      - test -x {{.LOCAL_BIN}}/vacuum
+      - test -d node_modules/swagger-ui-dist
+    cmds:
+      - mkdir -p {{.LOCAL_BIN}}
+      - GOBIN={{.LOCAL_BIN}} GONOSUMDB=* GONOSUMCHECK=* go install github.com/air-verse/air@v1.64.5
+      - GOBIN={{.LOCAL_BIN}} GONOSUMDB=* GONOSUMCHECK=* go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.6.0
+      - GOBIN={{.LOCAL_BIN}} GONOSUMDB=* GONOSUMCHECK=* go install github.com/daveshanley/vacuum@v0.19.4
+      - GOBIN={{.LOCAL_BIN}} GONOSUMDB=* GONOSUMCHECK=* go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+      - npm install --save-dev @redocly/cli@1.34.1 swagger-ui-dist@5
+      - ln -sf {{.ROOT_DIR}}/node_modules/.bin/redocly {{.LOCAL_BIN}}/redocly
+
+  docker:up:local:
+    desc: "Build and run with local.yaml"
+    cmds:
+      - docker-compose -f infrastructure/docker-compose.yaml --profile local up --build
+  
+  docker:down:
+    desc: Stop all services
+    cmds:
+      - docker-compose -f infrastructure/docker-compose.yaml --profile local --profile nexus down
+      - docker-compose -f infrastructure/docker-compose.yaml down
+
+  docker:ps:
+    desc: Show running services
+    cmds:
+      - docker-compose -f infrastructure/docker-compose.yaml ps
